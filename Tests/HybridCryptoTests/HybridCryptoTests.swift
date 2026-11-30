@@ -37,4 +37,39 @@ final class HybridCryptoTests: XCTestCase {
                                             message: message)
         XCTAssertTrue(valid)
     }
+
+    func testInvalidSignature() throws {
+        let (ec, pq) = try HybridCrypto.generateKeyPair()
+        let message = Data("tampered".utf8)
+        var sig = try HybridCrypto.sign(message: message, classicalKey: ec, pqKey: pq)
+        // Corrupt classical signature
+        if !sig.classicalSignature.isEmpty {
+            var mutated = sig.classicalSignature
+            mutated[0] = mutated[0] &+ 1
+            sig = HybridSignature(pqSignature: sig.pqSignature, classicalSignature: mutated, message: message, algorithm: sig.algorithm)
+        }
+        let valid = try HybridCrypto.verify(sig, message: message,
+                                            classicalPublic: ec.publicKey,
+                                            pqPublic: pq.publicKey)
+        XCTAssertFalse(valid)
+    }
+
+    func testDriverKeyNotFound() throws {
+        let driver = LocalCryptoDriver()
+        XCTAssertThrowsError(try driver.hybridSign(identifier: "missing", message: Data())) { error in
+            if case CryptoError.keyNotFound = error {} else {
+                XCTFail("Expected keyNotFound")
+            }
+        }
+    }
+
+    func testKeyExportImport() throws {
+        let (ec, pq) = try HybridCrypto.generateKeyPair()
+        let ecData = HybridCrypto.exportClassicalPrivate(ec)
+        let pqData = HybridCrypto.exportPQPrivate(pq)
+        let ecImported = try HybridCrypto.importClassicalPrivate(ecData)
+        let pqImported = try HybridCrypto.importPQPrivate(pqData)
+        XCTAssertEqual(ecImported.publicKey.rawRepresentation, ec.publicKey.rawRepresentation)
+        XCTAssertEqual(pqImported.publicKey.rawRepresentation, pq.publicKey.rawRepresentation)
+    }
 }

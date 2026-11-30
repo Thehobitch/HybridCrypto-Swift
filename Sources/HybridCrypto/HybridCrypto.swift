@@ -1,13 +1,5 @@
 // SPDX-FileCopyrightText: © 2026 Hybrid Crypto Example
-// SPDX-License-Identifier: CC-BY-4.0
-//
-// This software is licensed under the Creative Commons Attribution 4.0 International License.
-// You may share and adapt it for any purpose, even commercially, as long as you give appropriate credit.
-// Full license: https://creativecommons.org/licenses/by/4.0/
-//
-// Note: Creative Commons licenses are generally recommended for content rather than source code.
-// For production software, consider a standard open-source license such as MIT or Apache-2.0.
-// This file uses CC BY 4.0 as requested.
+// SPDX-License-Identifier: MIT
 
 import Foundation
 import CryptoKit
@@ -54,6 +46,29 @@ public struct HybridKeyHandle {
         self.identifier = identifier
         self.classicalPublic = classicalPublic
         self.pqPublic = pqPublic
+    }
+}
+
+// MARK: - Errors
+public enum CryptoError: Error, LocalizedError {
+    case keyNotFound(identifier: String)
+    case invalidKeyMaterial
+    case unsupportedAlgorithm(String)
+    case signatureVerificationFailed
+    case backendNotImplemented(String)
+    case networkError(Error)
+    case invalidEndpoint
+
+    public var errorDescription: String? {
+        switch self {
+        case .keyNotFound(let id): return "Key not found: \(id)"
+        case .invalidKeyMaterial: return "Invalid key material"
+        case .unsupportedAlgorithm(let alg): return "Unsupported algorithm: \(alg)"
+        case .signatureVerificationFailed: return "Signature verification failed"
+        case .backendNotImplemented(let detail): return "Backend not implemented: \(detail)"
+        case .networkError(let err): return "Network error: \(err.localizedDescription)"
+        case .invalidEndpoint: return "Invalid endpoint URL"
+        }
     }
 }
 
@@ -129,38 +144,47 @@ public protocol CryptoDriver {
     var name: String { get }
 }
 
-// MARK: - Explicit backend errors
-public enum CryptoDriverError: Error {
-    case invalidEndpoint
-    case backendNotImplemented
-}
-
-// MARK: - nShield REST Driver
-/// Interface placeholder. No remote operation succeeds until a real backend is wired in.
+// MARK: - nShield REST Driver (skeleton for Web Services Option Pack)
+/// Interface for Entrust nShield HSM via WSOP REST API.
+/// Requires mutual TLS client certificate authentication.
+/// See: https://nshielddocs.entrust.com/wsop-docs/user-guide/rest-api.html
+///
+/// Typical endpoints:
+/// - POST /crypto/v1/sign  {kid, alg, payload (base64url)}
+/// - POST /km/v1/keys      (key creation)
+/// Hybrid may require two sequential signs or a composite algorithm if supported in your firmware.
 public final class NShieldRESTDriver: CryptoDriver {
     public let name = "nShield-REST"
     private let baseURL: URL
+    // TODO: Inject URLSession configured with client identity (mutual TLS)
+    // private let session: URLSession
 
     public init(baseURL: URL) throws {
         guard baseURL.scheme?.lowercased() == "https",
               let host = baseURL.host, !host.isEmpty,
               baseURL.user == nil, baseURL.password == nil else {
-            throw CryptoDriverError.invalidEndpoint
+            throw CryptoError.invalidEndpoint
         }
         self.baseURL = baseURL
     }
 
     public func generateHybridKeyPair() throws -> HybridKeyHandle {
-        throw CryptoDriverError.backendNotImplemented
+        // TODO: POST /km/v1/keys for ECDSA-P256 and ML-DSA-65 (or hybrid if available)
+        // Return HybridKeyHandle with the resulting kid and public key bytes
+        throw CryptoError.backendNotImplemented("nShield key generation via WSOP not yet wired")
     }
 
     public func hybridSign(identifier: String, message: Data) throws -> HybridSignature {
-        throw CryptoDriverError.backendNotImplemented
+        // TODO: POST /crypto/v1/sign twice (once for each algorithm) or once if composite supported
+        // payload = message.base64EncodedString()  (or base64url)
+        // alg = "ES256" for P-256, appropriate ML-DSA identifier for PQ
+        throw CryptoError.backendNotImplemented("nShield hybrid sign via WSOP not yet wired")
     }
 
     public func hybridVerify(classicalPublic: Data, pqPublic: Data,
                              signature: HybridSignature, message: Data) throws -> Bool {
-        throw CryptoDriverError.backendNotImplemented
+        // Verification can stay local (preferred) or use /crypto/v1/verify
+        throw CryptoError.backendNotImplemented("nShield verify not required; use local HybridCrypto.verify")
     }
 }
 
@@ -170,15 +194,3 @@ public enum SupportedAlgorithms {
     public static let postQuantum = ["ML-DSA-65"]
     public static let hybrid = ["ECDSA-P256+ML-DSA-65"]
 }
-
-// Usage (requires the platform versions declared on HybridCrypto):
-// let (ecKey, pqKey) = try HybridCrypto.generateKeyPair()
-// let message = Data("payload".utf8)
-// let signature = try HybridCrypto.sign(message: message, classicalKey: ecKey, pqKey: pqKey)
-// let valid = try HybridCrypto.verify(signature, message: message,
-//                                     classicalPublic: ecKey.publicKey,
-//                                     pqPublic: pqKey.publicKey)
-// Remote driver construction now throws:
-// let driver = try NShieldRESTDriver(baseURL: URL(string: "https://hsm.example")!)
-// let crypto = HybridCrypto(driver: driver)
-// Backend operations currently throw CryptoDriverError.backendNotImplemented.

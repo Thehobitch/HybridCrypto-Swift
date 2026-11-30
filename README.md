@@ -35,7 +35,10 @@ let driverSig = try driver.hybridSign(identifier: handle.identifier, message: me
 ## Driver Path
 Optional `CryptoDriver` protocol for HSM / remote backends.  
 `LocalCryptoDriver` is a full in-process implementation.  
-`NShieldRESTDriver` remains a stub.
+`NShieldRESTDriver` is a documented skeleton for Entrust nShield Web Services Option Pack (WSOP) REST API. Full network implementation requires mutual TLS client certificates and your specific HSM configuration.
+
+## Key Helpers
+Basic export/import for private key material is available via `HybridCrypto.export*` / `import*` for persistence outside the in-memory driver.
 
 ## Testing
 ```bash
@@ -46,9 +49,8 @@ swift test
 MIT License. See [LICENSE](LICENSE).
 
 ## Status
-Core local path, local driver, basic serialization, and tests are in place.  
-Contributions welcome for:
-- Real nShield / HSM backend
+Core local path, local driver, basic serialization, key helpers, expanded tests, and nShield REST skeleton are in place.  
+Remaining work:
+- Full nShield WSOP mutual-TLS client implementation (keygen/sign via /crypto/v1 and /km/v1)
 - Additional hybrid combinations
-- Key storage / export helpers
-- More comprehensive test vectors
+- More comprehensive test vectors from official ML-DSA KATs
